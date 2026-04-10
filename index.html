@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>艺术画廊 - WebGL 交互式体验</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            min-height: 100vh;
+        }
+
+        #webgl-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .content {
+            position: relative;
+            z-index: 1;
+        }
+
+        header {
+            background: linear-gradient(90deg, #ff6b6b, #feca57, #48dbfb, #ff9ff3, #54a0ff);
+            background-size: 400% 400%;
+            animation: gradientShift 8s ease infinite;
+            padding: 60px 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        header h1 {
+            font-size: 3.5rem;
+            color: white;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+            margin-bottom: 15px;
+            transition: transform 0.3s ease, letter-spacing 0.3s ease;
+        }
+
+        header h1:hover {
+            transform: scale(1.05);
+            letter-spacing: 5px;
+        }
+
+        header p {
+            font-size: 1.3rem;
+            color: rgba(255,255,255,0.9);
+            transition: all 0.3s ease;
+        }
+
+        header p:hover {
+            transform: translateY(-5px);
+            text-shadow: 0 5px 20px rgba(0,0,0,0.2);
+        }
+
+        .gallery {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 60px 20px;
+        }
+
+        .gallery-title {
+            text-align: center;
+            color: white;
+            font-size: 2.5rem;
+            margin-bottom: 50px;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.2);
+            transition: all 0.4s ease;
+        }
+
+        .gallery-title:hover {
+            transform: scale(1.1);
+            color: #feca57;
+        }
+
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .art-card {
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            overflow: hidden;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .art-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(45deg, 
+                rgba(255,107,107,0.3), 
+                rgba(254,202,87,0.3), 
+                rgba(72,219,251,0.3));
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            z-index: 1;
+        }
+
+        .art-card:hover::before {
+            opacity: 1;
+        }
+
+        .art-card:hover {
+            transform: translateY(-15px) rotate(2deg);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+        }
+
+        .art-image {
+            width: 100%;
+            height: 250px;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .art-card:hover .art-image {
+            transform: scale(1.1);
+        }
+
+        .art-info {
+            padding: 25px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .art-title {
+            font-size: 1.4rem;
+            color: white;
+            margin-bottom: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .art-card:hover .art-title {
+            color: #feca57;
+            transform: translateX(10px);
+        }
+
+        .art-artist {
+            font-size: 1rem;
+            color: rgba(255,255,255,0.8);
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .art-card:hover .art-artist {
+            color: #48dbfb;
+        }
+
+        .art-description {
+            font-size: 0.95rem;
+            color: rgba(255,255,255,0.7);
+            line-height: 1.6;
+            transition: all 0.3s ease;
+        }
+
+        .art-card:hover .art-description {
+            color: rgba(255,255,255,0.9);
+        }
+
+        .interactive-section {
+            background: linear-gradient(135deg, rgba(102,126,234,0.3), rgba(118,75,162,0.3));
+            padding: 80px 20px;
+            text-align: center;
+        }
+
+        .interactive-title {
+            color: white;
+            font-size: 2rem;
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+
+        .interactive-title:hover {
+            transform: scale(1.1);
+            color: #ff9ff3;
+        }
+
+        .interactive-hint {
+            color: rgba(255,255,255,0.8);
+            font-size: 1.1rem;
+            transition: all 0.3s ease;
+        }
+
+        .interactive-hint:hover {
+            transform: translateY(-3px);
+            color: #feca57;
+        }
+
+        footer {
+            background: rgba(0,0,0,0.3);
+            padding: 40px 20px;
+            text-align: center;
+            color: white;
+        }
+
+        footer p {
+            transition: all 0.3s ease;
+        }
+
+        footer p:hover {
+            transform: scale(1.05);
+            color: #48dbfb;
+        }
+
+        .particle {
+            position: fixed;
+            pointer-events: none;
+            border-radius: 50%;
+            z-index: 9999;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="webgl-canvas"></canvas>
+    
+    <div class="content">
+        <header>
+            <h1>艺术画廊</h1>
+            <p>探索视觉艺术的无限可能</p>
+        </header>
+
+        <section class="gallery">
+            <h2 class="gallery-title">精选作品</h2>
+            <div class="gallery-grid">
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(45deg, #ff6b6b, #feca57);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">日落余晖</h3>
+                        <p class="art-artist">艺术家: 张明</p>
+                        <p class="art-description">捕捉黄昏时分天空的绚烂色彩，展现自然之美。</p>
+                    </div>
+                </div>
+
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(135deg, #48dbfb, #0abde3);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">深海之梦</h3>
+                        <p class="art-artist">艺术家: 李华</p>
+                        <p class="art-description">探索海洋深处的神秘世界，感受宁静与深邃。</p>
+                    </div>
+                </div>
+
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(225deg, #ff9ff3, #f368e0);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">春日樱花</h3>
+                        <p class="art-artist">艺术家: 王芳</p>
+                        <p class="art-description">描绘春天樱花盛开的浪漫场景，充满生机。</p>
+                    </div>
+                </div>
+
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(315deg, #54a0ff, #2e86de);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">星空幻想</h3>
+                        <p class="art-artist">艺术家: 赵强</p>
+                        <p class="art-description">仰望璀璨星空，感受宇宙的浩瀚与神秘。</p>
+                    </div>
+                </div>
+
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(45deg, #00d2d3, #01a3a4);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">森林秘境</h3>
+                        <p class="art-artist">艺术家: 陈静</p>
+                        <p class="art-description">走进神秘的森林，探索自然的奥秘。</p>
+                    </div>
+                </div>
+
+                <div class="art-card">
+                    <div class="art-image" style="background: linear-gradient(135deg, #ff6b6b, #ee5a24);"></div>
+                    <div class="art-info">
+                        <h3 class="art-title">热情之火</h3>
+                        <p class="art-artist">艺术家: 刘洋</p>
+                        <p class="art-description">表达内心深处的激情与力量，充满活力。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="interactive-section">
+            <h2 class="interactive-title">交互式体验</h2>
+            <p class="interactive-hint">移动鼠标，感受 WebGL 带来的视觉魔法</p>
+        </section>
+
+        <footer>
+            <p>&copy; 2026 艺术画廊 - WebGL 交互式体验</p>
+        </footer>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('webgl-canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (gl) {
+                gl.viewport(0, 0, canvas.width, canvas.height);
+            }
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const vertexShaderSource = `
+            attribute vec2 a_position;
+            void main() {
+                gl_Position = vec4(a_position, 0.0, 1.0);
+            }
+        `;
+
+        const fragmentShaderSource = `
+            precision highp float;
+            uniform vec2 u_resolution;
+            uniform float u_time;
+            uniform vec2 u_mouse;
+
+            vec3 hsv2rgb(vec3 c) {
+                vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+                vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+                return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+            }
+
+            void main() {
+                vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+                vec2 mouse = u_mouse / u_resolution.xy;
+                
+                float dist = distance(uv, mouse);
+                float wave = sin(dist * 20.0 - u_time * 2.0) * 0.5 + 0.5;
+                
+                float hue = uv.x + wave * 0.3 + u_time * 0.1;
+                float saturation = 0.6 + wave * 0.3;
+                float value = 0.7 + sin(uv.y * 10.0 + u_time) * 0.2;
+                
+                vec3 color = hsv2rgb(vec3(hue, saturation, value));
+                
+                float glow = exp(-dist * 3.0) * 0.5;
+                color += vec3(glow * 0.5, glow * 0.3, glow * 0.8);
+                
+                gl_FragColor = vec4(color, 0.3);
+            }
+        `;
+
+        function createShader(gl, type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            return shader;
+        }
+
+        function createProgram(gl, vertexShader, fragmentShader) {
+            const program = gl.createProgram();
+            gl.attachShader(program, vertexShader);
+            gl.attachShader(program, fragmentShader);
+            gl.linkProgram(program);
+            return program;
+        }
+
+        let program = null;
+        let positionBuffer = null;
+        let positionLocation = -1;
+        let resolutionLocation = null;
+        let timeLocation = null;
+        let mouseLocation = null;
+
+        if (gl) {
+            const vertexShader = createShader(gl, gl.VERTEX_SHADER, vertexShaderSource);
+            const fragmentShader = createShader(gl, gl.FRAGMENT_SHADER, fragmentShaderSource);
+            program = createProgram(gl, vertexShader, fragmentShader);
+
+            positionLocation = gl.getAttribLocation(program, 'a_position');
+            resolutionLocation = gl.getUniformLocation(program, 'u_resolution');
+            timeLocation = gl.getUniformLocation(program, 'u_time');
+            mouseLocation = gl.getUniformLocation(program, 'u_mouse');
+
+            positionBuffer = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+                -1, -1,
+                 1, -1,
+                -1,  1,
+                -1,  1,
+                 1, -1,
+                 1,  1,
+            ]), gl.STATIC_DRAW);
+        }
+
+        let mouseX = canvas.width / 2;
+        let mouseY = canvas.height / 2;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = canvas.height - e.clientY;
+            
+            createParticle(e.clientX, e.clientY);
+        });
+
+        function createParticle(x, y) {
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            
+            const size = Math.random() * 10 + 5;
+            const colors = ['#ff6b6b', '#feca57', '#48dbfb', '#ff9ff3', '#54a0ff'];
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            
+            particle.style.width = size + 'px';
+            particle.style.height = size + 'px';
+            particle.style.background = color;
+            particle.style.left = x + 'px';
+            particle.style.top = y + 'px';
+            particle.style.boxShadow = `0 0 ${size * 2}px ${color}`;
+            
+            document.body.appendChild(particle);
+            
+            const angle = Math.random() * Math.PI * 2;
+            const velocity = Math.random() * 100 + 50;
+            const vx = Math.cos(angle) * velocity;
+            const vy = Math.sin(angle) * velocity;
+            
+            let opacity = 1;
+            let posX = x;
+            let posY = y;
+            
+            function animate() {
+                opacity -= 0.02;
+                posX += vx * 0.016;
+                posY += vy * 0.016;
+                
+                if (opacity <= 0) {
+                    particle.remove();
+                    return;
+                }
+                
+                particle.style.opacity = opacity;
+                particle.style.left = posX + 'px';
+                particle.style.top = posY + 'px';
+                
+                requestAnimationFrame(animate);
+            }
+            
+            requestAnimationFrame(animate);
+        }
+
+        let startTime = Date.now();
+
+        function render() {
+            if (!gl || !program) {
+                requestAnimationFrame(render);
+                return;
+            }
+
+            const time = (Date.now() - startTime) / 1000;
+
+            gl.clearColor(0, 0, 0, 0);
+            gl.clear(gl.COLOR_BUFFER_BIT);
+
+            gl.useProgram(program);
+
+            gl.enableVertexAttribArray(positionLocation);
+            gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+            gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+            gl.uniform2f(resolutionLocation, canvas.width, canvas.height);
+            gl.uniform1f(timeLocation, time);
+            gl.uniform2f(mouseLocation, mouseX, mouseY);
+
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+            requestAnimationFrame(render);
+        }
+
+        render();
+
+        document.querySelectorAll('.art-card').forEach((card, index) => {
+            card.addEventListener('mouseenter', () => {
+                card.style.animation = `pulse 0.5s ease`;
+            });
+            
+            card.addEventListener('animationend', () => {
+                card.style.animation = '';
+            });
+        });
+
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes pulse {
+                0%, 100% { transform: translateY(-15px) rotate(2deg); }
+                50% { transform: translateY(-20px) rotate(3deg) scale(1.02); }
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html>
